@@ -1,4 +1,5 @@
 {
+  "id": "TormentaAvisos01",
   "name": "Tormenta de Avisos - Citas Médicas Multicanal",
   "nodes": [
     {
@@ -13,18 +14,24 @@
       "name": "Webhook Citas Médicas",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
-      "position": [220, 300],
+      "position": [
+        220,
+        300
+      ],
       "webhookId": "medical-appointment-notifications"
     },
     {
       "parameters": {
-        "jsCode": "const inputData = $input.first().json.body || $input.first().json;\nconst recipientPhone = inputData.recipient_phone || 'Desconocido';\nconst rawMessage = inputData.message || '';\nconst timestamp = new Date().toISOString();\n\nlet eventType = 'AVISO_GENERAL';\nlet colorCode = 3447003; // Azul estándar\n\nif (rawMessage.toLowerCase().includes('confirmad')) {\n  eventType = 'CITA_CONFIRMADA';\n  colorCode = 3066993; // Verde\n} else if (rawMessage.toLowerCase().includes('cancelad')) {\n  eventType = 'CITA_CANCELADA';\n  colorCode = 15158332; // Rojo urgente\n} else if (rawMessage.toLowerCase().includes('reagendad') || rawMessage.toLowerCase().includes('cambiado')) {\n  eventType = 'CITA_REAGENDADA';\n  colorCode = 15844367; // Naranja\n} else if (rawMessage.toLowerCase().includes('agendad') || rawMessage.toLowerCase().includes('creada')) {\n  eventType = 'CITA_NUEVA';\n  colorCode = 3447003;\n}\n\nreturn [{\n  json: {\n    evento: eventType,\n    telefono: recipientPhone,\n    mensaje: rawMessage,\n    canal: 'WhatsApp / SMS',\n    fechaProcesamiento: timestamp,\n    esCancelacion: eventType === 'CITA_CANCELADA',\n    colorDiscord: colorCode,\n    asuntoCorreo: `[Aviso Clínico] ${eventType.replace('_', ' ')}`,\n    estado: 'PROCESADO'\n  }\n}];"
+        "jsCode": "const inputData = $input.first().json.body || $input.first().json;\nconst recipientPhone = inputData.recipient_phone || 'Desconocido';\nconst rawMessage = inputData.message || '';\nconst timestamp = new Date().toISOString();\n\nlet eventType = 'AVISO_GENERAL';\nlet colorCode = 3447003; // Azul estándar\n\n// Clasifica por el texto que redacta el backend\n// (app/application/services/notification_messages.py). El orden importa:\n// \"reagendada\" contiene \"agendada\" y el alta empieza con \"Confirmacion de cita\".\nconst text = rawMessage.toLowerCase();\nif (text.includes('cancelad')) {\n  eventType = 'CITA_CANCELADA';\n  colorCode = 15158332; // Rojo urgente\n} else if (text.includes('reagendad') || text.includes('cambio en su cita')) {\n  eventType = 'CITA_REAGENDADA';\n  colorCode = 15844367; // Naranja\n} else if (text.includes('registrada') || text.includes('agendad')) {\n  eventType = 'CITA_NUEVA';\n  colorCode = 3447003; // Azul\n} else if (text.includes('recordatorio')) {\n  eventType = 'CITA_RECORDATORIO';\n  colorCode = 10181046; // Morado\n} else if (text.includes('confirmad')) {\n  eventType = 'CITA_CONFIRMADA';\n  colorCode = 3066993; // Verde\n}\n\nconsole.log(`[N8N EVENTO] ${eventType} recibido de ${inputData.source || 'desconocido'}`);\n\nreturn [{\n  json: {\n    evento: eventType,\n    telefono: recipientPhone,\n    mensaje: rawMessage,\n    canal: 'WhatsApp / SMS',\n    fechaProcesamiento: timestamp,\n    esCancelacion: eventType === 'CITA_CANCELADA',\n    colorDiscord: colorCode,\n    asuntoCorreo: `[Aviso Clínico] ${eventType.replace('_', ' ')}`,\n    estado: 'PROCESADO'\n  }\n}];"
       },
       "id": "code-enrichment-node",
       "name": "Formatear y Clasificar Aviso",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [440, 300]
+      "position": [
+        440,
+        300
+      ]
     },
     {
       "parameters": {
@@ -53,7 +60,10 @@
       "name": "¿Es Cancelación?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
-      "position": [660, 300]
+      "position": [
+        660,
+        300
+      ]
     },
     {
       "parameters": {
@@ -63,17 +73,23 @@
       "name": "Canal Discord (Alerta Urgente)",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [900, 180]
+      "position": [
+        900,
+        180
+      ]
     },
     {
       "parameters": {
-        "jsCode": "const item = $input.first().json;\nconsole.log(`[GMAIL NOTIFICACION] Enviando correo de cancelacion a paciente con telefono ${item.telefono}`);\nreturn [{\n  json: {\n    canal: 'Gmail / Correo',\n    asunto: item.asuntoCorreo,\n    cuerpo: `Estimado paciente, le informamos: ${item.mensaje}`,\n    status: 'Correo encolado para entrega'\n  }\n}];"
+        "jsCode": "const item = $input.first().json;\nconsole.log(`[GMAIL NOTIFICACION] Enviando correo de cancelacion a paciente con telefono ${item.destinatario}`);\nreturn [{\n  json: {\n    canal: 'Gmail / Correo',\n    asunto: item.asuntoCorreo,\n    cuerpo: `Estimado paciente, le informamos: ${item.mensaje}`,\n    status: 'Correo encolado para entrega'\n  }\n}];"
       },
       "id": "gmail-cancellation-node",
       "name": "Canal Gmail (Correo Paciente)",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [1120, 180]
+      "position": [
+        1120,
+        180
+      ]
     },
     {
       "parameters": {
@@ -83,7 +99,10 @@
       "name": "Canal WhatsApp (Confirmación)",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [900, 420]
+      "position": [
+        900,
+        420
+      ]
     },
     {
       "parameters": {
@@ -93,7 +112,89 @@
       "name": "Canal Discord (Registro de Auditoría)",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [1120, 420]
+      "position": [
+        1120,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "t1",
+              "leftValue": "={{ Boolean($env.TELEGRAM_BOT_TOKEN && $env.TELEGRAM_CHAT_ID) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "if-telegram-configured",
+      "name": "¿Telegram configurado?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        600
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.TELEGRAM_API_URL || 'https://api.telegram.org' }}/bot{{ $env.TELEGRAM_BOT_TOKEN }}/sendMessage",
+        "sendBody": true,
+        "specifyBody": "keypair",
+        "options": {
+          "timeout": 10000
+        },
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "chat_id",
+              "value": "={{ $env.TELEGRAM_CHAT_ID }}"
+            },
+            {
+              "name": "text",
+              "value": "=🩺 Citas Médicas · {{ $json.evento }}\n📞 {{ $json.telefono }}\n\n{{ $json.mensaje }}\n\n⚙️ Orquestado por n8n · {{ $json.fechaProcesamiento }}"
+            }
+          ]
+        }
+      },
+      "id": "telegram-notification-node",
+      "name": "Canal Telegram (Notificación)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        900,
+        600
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const r = $input.first().json;\nconst ok = r.ok === true;\nconsole.log(`[TELEGRAM] ${ok ? 'Aviso entregado' : 'Fallo al entregar: ' + JSON.stringify(r).slice(0, 200)}`);\nreturn [{ json: { canal: 'Telegram', entregado: ok } }];"
+      },
+      "id": "telegram-log-node",
+      "name": "Registrar Envío Telegram",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        600
+      ]
     }
   ],
   "connections": {
@@ -113,6 +214,11 @@
         [
           {
             "node": "¿Es Cancelación?",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "¿Telegram configurado?",
             "type": "main",
             "index": 0
           }
@@ -153,6 +259,29 @@
         [
           {
             "node": "Canal Discord (Registro de Auditoría)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Telegram configurado?": {
+      "main": [
+        [
+          {
+            "node": "Canal Telegram (Notificación)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Canal Telegram (Notificación)": {
+      "main": [
+        [
+          {
+            "node": "Registrar Envío Telegram",
             "type": "main",
             "index": 0
           }

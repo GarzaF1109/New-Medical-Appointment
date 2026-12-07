@@ -41,17 +41,36 @@ services:
       - backend
 
   n8n:
-    image: docker.n8n.io/n8nio/n8n:latest
+    # Version fija: el CI y la demo deben comportarse igual (ver ADR-009).
+    image: docker.n8n.io/n8nio/n8n:3.4.5
+    # Al arrancar se importa y publica el flujo versionado en ops/n8n: el repo
+    # es la fuente de verdad, asi que no hay que importarlo a mano desde la UI.
+    # (Los cambios hechos en la UI a ESTE flujo se sobrescriben al reiniciar.)
+    entrypoint: ["tini", "--", "sh", "/workflows/start-n8n.sh"]
     ports:
-      - "5678:5678"
+      # Cambie N8N_HOST_PORT si ya tiene otro n8n ocupando el 5678.
+      - "${N8N_HOST_PORT:-5678}:5678"
     environment:
       - N8N_HOST=localhost
       - N8N_PORT=5678
       - N8N_PROTOCOL=http
       - WEBHOOK_URL=http://localhost:5678/
       - GENERIC_TIMEZONE=America/Mexico_City
+      # El flujo lee el token de Telegram desde el entorno ($env) y deja en la
+      # bitacora la huella "[N8N EVENTO]" que comprueba ops/n8n/verify-n8n.sh.
+      - N8N_BLOCK_ENV_ACCESS_IN_NODE=false
+      - CODE_ENABLE_STDOUT=true
+      # Sin estas variables el flujo corre igual y solo omite el canal Telegram.
+      - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN:-}
+      - TELEGRAM_CHAT_ID=${TELEGRAM_CHAT_ID:-}
     volumes:
       - n8n_data:/home/node/.n8n
+      - ./ops/n8n:/workflows:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:5678/healthz || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
 
 volumes:
   pgdata:

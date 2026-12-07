@@ -1,0 +1,3 @@
+# Los scripts de shell corren dentro de contenedores Linux y en los runners de
+# GitHub: con fin de linea CRLF (checkout en Windows) fallan con "$'\r'".
+*.sh text eol=lf
