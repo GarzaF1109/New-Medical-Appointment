@@ -43,8 +43,8 @@ docker compose ps                     # db y backend en estado "healthy"
 
 | Servicio | URL |
 |---|---|
-| Interfaz web | <http://localhost:8080> |
-| Swagger (API interactiva) | <http://localhost:8080/docs> |
+| Interfaz web | <http://localhost:8085> |
+| Swagger (API interactiva) | <http://localhost:8085/docs> |
 | API directa | <http://localhost:8000/api/v1/patients> · sonda: `/health` |
 
 > **La base arranca vacia.** Entre a la seccion **Pacientes** y luego a
@@ -62,7 +62,7 @@ docker compose down -v     # apaga y borra la base de datos
 
 | Sintoma | Causa probable | Solucion |
 |---|---|---|
-| `port is already allocated` | Los puertos 8080, 8000 o 5432 estan ocupados | Libere el puerto o cambie el mapeo en `docker-compose.yml` |
+| `port is already allocated` | Los puertos 8085, 8000, 5433 o 5678 estan ocupados | Libere el puerto o cambie el mapeo en `docker-compose.yml` |
 | `Cannot connect to the Docker daemon` | Docker no esta corriendo | Abra Docker Desktop y reintente |
 | La interfaz carga pero sin datos | La base arranca vacia | Es lo esperado: cree un paciente y un doctor |
 | Cambios que no se reflejan | Imagen cacheada | `docker compose up --build --force-recreate` |
@@ -163,6 +163,18 @@ semiabiertos `[inicio, fin)` -dos citas contiguas no chocan- y responde `409`.
 
 Pendientes, siguiendo el mismo patron por capas: Consultas (con recetas), Seguros
 y Usuarios; autenticacion JWT y RBAC.
+
+## Automatizacion del flujo de trabajo
+
+- **Lanzar PR**: subir una rama `feature/**` o `fix/**` abre el PR hacia `main` y lanza el CI.
+- **CI**: secretos (gitleaks), lint y formato (ruff), tipos (mypy, tsc), pruebas unitarias
+  (pytest, Vitest), E2E (Playwright), verificacion de que n8n orquesta los avisos y OWASP ZAP.
+- **Monitoreo diario**: salud y latencia de cada servicio, n8n, secretos, dependencias
+  vulnerables y ZAP.
+- **Telegram**: avisos de PR, reporte de cada corrida y del monitoreo; los avisos de citas
+  llegan via n8n.
+
+Configuracion y demo: [`docs/development/automation.md`](docs/development/automation.md).
 
 ## Documentacion
 

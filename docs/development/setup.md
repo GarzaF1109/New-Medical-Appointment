@@ -14,9 +14,9 @@
 docker compose up --build
 ```
 
-- Frontend: <http://localhost:8080>
+- Frontend: <http://localhost:8085>
 - API: <http://localhost:8000>
-- Swagger: <http://localhost:8080/docs> (nginx lo sirve bajo el mismo origen)
+- Swagger: <http://localhost:8085/docs> (nginx lo sirve bajo el mismo origen)
 
 La base arranca vacia: cree un paciente y un doctor desde la interfaz antes de
 agendar la primera cita.

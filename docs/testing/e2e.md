@@ -33,7 +33,7 @@ Contra la imagen que realmente se entrega (lo que corre en CI):
 
 ```bash
 docker compose up --build -d
-cd frontend && E2E_BASE_URL=http://localhost:8080 npm run test:e2e
+cd frontend && E2E_BASE_URL=http://localhost:8085 npm run test:e2e
 docker compose down
 ```
 

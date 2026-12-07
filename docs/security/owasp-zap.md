@@ -8,7 +8,7 @@ complementarias contra la pila ya construida (`docker compose up --build`):
    que la interfaz nunca llama directamente, como `PATCH /appointments/{id}`—
    y prueba variantes de inyeccion, fuzzing de parametros y cabeceras.
 2. **Baseline scan** (`zap-baseline.py`), un crawling pasivo + unas pocas
-   pruebas activas de bajo riesgo contra la interfaz en `http://localhost:8080`.
+   pruebas activas de bajo riesgo contra la interfaz en `http://localhost:8085`.
    Encuentra lo que un usuario normal expondria: cookies sin `Secure`,
    cabeceras de seguridad ausentes, mixed content, etc.
 

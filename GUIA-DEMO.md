@@ -40,7 +40,7 @@ Las tres filas (`db`, `backend`, `frontend`) deben decir `healthy`/`running`.
 
 | Servicio | URL |
 |---|---|
-| Interfaz web | <http://localhost:8080> |
+| Interfaz web | <http://localhost:8085> |
 | Swagger (API interactiva) | <http://localhost:8000/docs> |
 | Especificacion OpenAPI | <http://localhost:8000/openapi.json> |
 
@@ -122,7 +122,7 @@ Con el proyecto ya levantado (paso 1):
 
 ```bash
 cd frontend
-E2E_BASE_URL=http://localhost:8080 npm run test:e2e
+E2E_BASE_URL=http://localhost:8085 npm run test:e2e
 cd ..
 ```
 
@@ -145,7 +145,7 @@ pantalla y traza de los tests que fallaron (si alguno falla).
 
 ```bash
 cd frontend
-E2E_BASE_URL=http://localhost:8080 npm run test:e2e:ui
+E2E_BASE_URL=http://localhost:8085 npm run test:e2e:ui
 cd ..
 ```
 
@@ -200,7 +200,7 @@ Esto lo haces tu, a mano, con el proyecto levantado (paso 1):
 
 1. Configura el navegador para usar el proxy de Burp (`127.0.0.1:8080` por
    defecto).
-2. Navega <http://localhost:8080> una vez con el proxy activo.
+2. Navega <http://localhost:8085> una vez con el proxy activo.
 3. Sigue el checklist caso por caso:
    [`docs/security/burp-manual-testing.md`](docs/security/burp-manual-testing.md).
 
@@ -209,23 +209,56 @@ resultado esperar en cada categoria del Top 10 de OWASP.
 
 ---
 
-## 7. Automatizacion — CI (punto 6)
+## 7. Automatizacion — PRs, CI, monitoreo y Telegram (punto 6)
 
-No hay que correr nada local para este punto: cada `push`/PR a `main` o
-`dev` dispara `.github/workflows/ci.yml`, que corre:
+Configuracion unica (bot de Telegram y secretos de GitHub):
+[`docs/development/automation.md`](docs/development/automation.md). Decision:
+[ADR-009](docs/architecture/decisions/ADR-009-flujo-automatizado-con-telegram.md).
 
-| Job | Que hace | ¿Bloquea el pipeline? |
+| Flujo | Disparador | Que hace |
 |---|---|---|
-| `backend` | lint + tipos + pytest con cobertura | Si |
+| `auto-pr.yml` | push a `feature/**`, `fix/**`... | Abre el PR hacia `main`, lanza el CI, avisa "🚀 PR lanzado" |
+| `ci.yml` | push/PR a `main` o `dev` | Ver tabla de abajo; termina con el reporte por Telegram |
+| `pr-notify.yml` | PR abierto, aprobado, fusionado... | Aviso del ciclo de vida del PR |
+| `monitoring.yml` | diario 07:00 o "Run workflow" | Salud y latencia, n8n, secretos, dependencias y ZAP |
+
+| Job de `ci.yml` | Que hace | ¿Bloquea? |
+|---|---|---|
+| `secrets` | gitleaks sobre todo el historial (secretos y API keys) | Si |
+| `backend` | ruff (lint y formato) + mypy + pytest con cobertura | Si |
 | `frontend` | tipos + Vitest + build | Si |
 | `docker` | build de imagenes + healthcheck | Si |
-| `e2e` | Playwright contra `docker compose` | Si |
+| `e2e` | Playwright contra `docker compose` + verificacion de n8n | Si |
 | `security-zap` | ZAP API scan + baseline scan | No (solo reporta) |
+| `report` | Resumen de la corrida y aviso por Telegram | — |
 
-Para mostrarlo en la expo sin depender de internet: abre
-`.github/workflows/ci.yml` y explica la tabla de arriba, o entra a la
-pestaña **Actions** del repo en GitHub y muestra una corrida reciente con
-los artefactos descargables (`playwright-report`, `zap-reports`).
+### Demo en vivo
+
+```bash
+git switch -c feature/demo-automatizacion
+git commit --allow-empty -m "chore: demo del flujo automatizado"
+git push -u origin feature/demo-automatizacion
+```
+
+1. Llega "🚀 PR lanzado" a Telegram y el CI arranca en **Actions**.
+2. Al terminar llega el reporte 🟢/🔴 con cada verificacion, cobertura,
+   eventos de n8n y hallazgos de ZAP.
+3. **Actions → Monitoreo → Run workflow** manda el reporte de monitoreo.
+4. Aprobar o fusionar el PR manda su aviso.
+
+### Comprobar que n8n se usa
+
+Con la pila arriba (paso 1):
+
+```bash
+bash ops/n8n/verify-n8n.sh
+```
+
+Agenda, reagenda y cancela una cita de prueba y confirma que n8n recibio y
+clasifico los tres eventos (`CITA_NUEVA`, `CITA_REAGENDADA`,
+`CITA_CANCELADA`). Con `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID` en el `.env`
+de la raiz, cada aviso de cita llega tambien a Telegram via n8n. Las
+ejecuciones se ven en <http://localhost:5678>.
 
 Por que ZAP reporta pero no bloquea, y Playwright si: ver
 [ADR-007](docs/architecture/decisions/ADR-007-estrategia-de-pruebas-de-seguridad-y-e2e.md).
@@ -257,11 +290,11 @@ cd frontend && npm test
 cd frontend && npm install && npx playwright install --with-deps chromium
 
 # Playwright — correr contra Docker
-cd frontend && E2E_BASE_URL=http://localhost:8080 npm run test:e2e
+cd frontend && E2E_BASE_URL=http://localhost:8085 npm run test:e2e
 
 # Playwright — ver reporte / modo interactivo
 cd frontend && npx playwright show-report
-cd frontend && E2E_BASE_URL=http://localhost:8080 npm run test:e2e:ui
+cd frontend && E2E_BASE_URL=http://localhost:8085 npm run test:e2e:ui
 
 # OWASP ZAP
 ./ops/zap/run-zap.sh
@@ -276,7 +309,7 @@ docker compose down
 
 | Sintoma | Causa probable | Solucion |
 |---|---|---|
-| `port is already allocated` | 8080/8000/5432 ocupados | Libera el puerto o cambia el mapeo en `docker-compose.yml` |
+| `port is already allocated` | 8085/8000/5433/5678 ocupados | Libera el puerto o cambia el mapeo en `docker-compose.yml` |
 | Playwright: `Error: browserType.launch: Executable doesn't exist` | Faltan los navegadores | `npx playwright install --with-deps chromium` |
 | Playwright: tests fallan con `strict mode violation` | Selector ambiguo (poco comun si no tocaste los specs) | Revisa [`docs/testing/e2e.md`](docs/testing/e2e.md), seccion "Decisiones de diseño" |
 | `run-zap.sh`: se queda esperando el health check | El backend no termino de levantar | Corre `docker compose logs backend` y confirma que no truena al iniciar |
