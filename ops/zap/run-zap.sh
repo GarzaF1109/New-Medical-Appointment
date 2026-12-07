@@ -14,6 +14,10 @@ ZAP_IMAGE="zaproxy/zap-stable:latest"
 HOST_GATEWAY_FLAG="--add-host=host.docker.internal:host-gateway"
 
 mkdir -p "$REPORT_DIR"
+# ZAP corre como el usuario "zap" (uid 1000) dentro de su contenedor; en los
+# runners de GitHub la carpeta es de otro uid y ZAP no podia escribir los
+# reportes ("Permission denied"). En Docker Desktop esto no hace diferencia.
+chmod a+rwx "$REPORT_DIR"
 # El contenedor de ZAP solo ve lo que montamos en /zap/wrk; copiamos las
 # reglas ahi para poder referenciarlas con una ruta relativa al contenedor.
 cp "$ROOT_DIR/ops/zap/rules.tsv" "$REPORT_DIR/rules.tsv"

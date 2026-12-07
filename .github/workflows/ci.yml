@@ -240,7 +240,8 @@ jobs:
         working-directory: frontend
         env:
           E2E_BASE_URL: http://localhost:8085
-          PLAYWRIGHT_JSON_OUTPUT_NAME: playwright-results.json
+          # _FILE se resuelve desde el directorio de trabajo (_NAME lo haria desde e2e/).
+          PLAYWRIGHT_JSON_OUTPUT_FILE: playwright-results.json
         run: npx playwright test --config=e2e/playwright.config.ts --reporter=list,html,json
 
       - name: Metricas
@@ -384,7 +385,7 @@ jobs:
           $(icon "$R_DOCKER") Imagenes Docker
           $(icon "$R_E2E") E2E Playwright · $E2E_PASSED ok / $E2E_FAILED fallidas
           🔁 n8n: $n8n_line
-          🛡️ ZAP: alto $ZAP_HIGH · medio $ZAP_MEDIUM · bajo $ZAP_LOW
+          🛡️ ZAP: alto ${ZAP_HIGH:-?} · medio ${ZAP_MEDIUM:-?} · bajo ${ZAP_LOW:-?}
 
           🔗 $RUN_URL
           EOF
