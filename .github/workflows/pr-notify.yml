@@ -1,0 +1,55 @@
+name: Avisos de PR
+
+# Notifica por Telegram el ciclo de vida de los PR: abierto, listo para
+# revision, revisado, fusionado o cerrado. (Los PR que abre auto-pr.yml avisan
+# desde ese flujo: GitHub no dispara este para PRs creados con GITHUB_TOKEN.)
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review, closed]
+  pull_request_review:
+    types: [submitted]
+
+permissions:
+  contents: read
+
+jobs:
+  notify:
+    name: Avisar por Telegram
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: ops/telegram
+
+      - name: Enviar aviso
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          EVENT: ${{ github.event_name }}
+          ACTION: ${{ github.event.action }}
+          MERGED: ${{ github.event.pull_request.merged }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          TITLE: ${{ github.event.pull_request.title }}
+          HEAD: ${{ github.event.pull_request.head.ref }}
+          BASE: ${{ github.event.pull_request.base.ref }}
+          ACTOR: ${{ github.actor }}
+          URL: ${{ github.event.pull_request.html_url }}
+          REVIEW_STATE: ${{ github.event.review.state }}
+        run: |
+          case "$EVENT:$ACTION" in
+            pull_request:opened|pull_request:reopened) head="🆕 PR #$NUMBER abierto" ;;
+            pull_request:ready_for_review)             head="👀 PR #$NUMBER listo para revision" ;;
+            pull_request:closed)
+              if [ "$MERGED" = "true" ]; then head="🎉 PR #$NUMBER fusionado en $BASE"
+              else head="🚫 PR #$NUMBER cerrado sin fusionar"; fi ;;
+            pull_request_review:submitted)
+              case "$REVIEW_STATE" in
+                approved)          head="✅ PR #$NUMBER aprobado" ;;
+                changes_requested) head="✏️ PR #$NUMBER: se pidieron cambios" ;;
+                *)                 head="💬 PR #$NUMBER comentado" ;;
+              esac ;;
+            *) head="ℹ️ PR #$NUMBER: $ACTION" ;;
+          esac
+
+          bash ops/telegram/notify.sh "$(printf '%s · App Clinica\n🌿 %s → %s · por %s\n📝 %s\n🔗 %s' \
+            "$head" "$HEAD" "$BASE" "$ACTOR" "$TITLE" "$URL")"

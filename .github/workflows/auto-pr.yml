@@ -1,0 +1,74 @@
+name: Lanzar PR
+
+# Al subir una rama de trabajo abre el PR hacia main (si aun no existe),
+# dispara el CI sobre esa rama y avisa por Telegram.
+#
+# Requisito unico en GitHub: Settings > Actions > General > Workflow
+# permissions > "Allow GitHub Actions to create and approve pull requests".
+on:
+  push:
+    branches: ["feature/**", "fix/**", "hotfix/**", "docs/**", "chore/**"]
+
+permissions:
+  contents: read
+  pull-requests: write
+  actions: write # para disparar ci.yml con workflow_dispatch
+
+jobs:
+  open-pr:
+    name: Abrir PR hacia main
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Crear el PR si no existe
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          existing=$(gh pr list --repo "$REPO" --head "$BRANCH" --state open --json url --jq '.[0].url // empty')
+          if [ -n "$existing" ]; then
+            # Ya hay PR: el push dispara el CI por el evento pull_request.
+            echo "Ya existe $existing"
+            echo "created=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          title=$(git log -1 --format=%s)
+          commits=$(git log --format='- %s (%h)' origin/main..HEAD | head -n 30)
+          body=$(printf '%s\n\n%s\n\n%s\n' \
+            "PR abierto automaticamente al subir la rama \`$BRANCH\`." \
+            "### Commits" \
+            "$commits")
+          body="$body"$'\n\nEl CI corre lint, secretos (gitleaks), pruebas unitarias, E2E, verificacion de n8n y OWASP ZAP; el reporte llega por Telegram.'
+
+          if ! url=$(gh pr create --repo "$REPO" --base main --head "$BRANCH" \
+                       --title "$title" --body "$body"); then
+            echo "::warning::No se pudo abrir el PR (¿la rama no tiene cambios respecto a main, o falta el permiso del repo?)"
+            echo "created=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          { echo "created=true"; echo "url=$url"; echo "title=$title"; } >> "$GITHUB_OUTPUT"
+
+          # Un PR creado con GITHUB_TOKEN no dispara flujos "pull_request"
+          # (GitHub lo evita para no encadenar ejecuciones), asi que el CI del
+          # primer commit se lanza explicitamente. Sus checks quedan en el PR.
+          gh workflow run ci.yml --repo "$REPO" --ref "$BRANCH"
+          echo "### 🚀 PR lanzado: $url" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Avisar por Telegram
+        if: steps.pr.outputs.created == 'true'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          BRANCH: ${{ github.ref_name }}
+          ACTOR: ${{ github.actor }}
+          TITLE: ${{ steps.pr.outputs.title }}
+          URL: ${{ steps.pr.outputs.url }}
+        run: |
+          bash ops/telegram/notify.sh "$(printf '🚀 PR lanzado · App Clinica\n🌿 %s → main · por %s\n📝 %s\n\n⏳ CI en curso: lint, secretos, pruebas, E2E, n8n y ZAP.\n🔗 %s' \
+            "$BRANCH" "$ACTOR" "$TITLE" "$URL")"

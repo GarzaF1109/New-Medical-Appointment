@@ -1,0 +1,177 @@
+name: Monitoreo
+
+# Chequeo diario de la App clinica sobre la rama principal: salud y latencia
+# de cada servicio, orquestacion de avisos con n8n, secretos expuestos,
+# dependencias con vulnerabilidades conocidas y OWASP ZAP. El reporte queda en
+# el resumen de la corrida y llega por Telegram. Tambien se lanza a mano desde
+# la pestana Actions ("Run workflow").
+on:
+  schedule:
+    - cron: "0 13 * * *" # 07:00 en Ciudad de Mexico
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: monitoreo
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    name: Salud, n8n, secretos y vulnerabilidades
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Levantar la pila (db, backend, frontend y n8n)
+        run: |
+          docker compose up --build -d
+          for _ in $(seq 1 60); do
+            curl -fs http://localhost:8000/health >/dev/null && curl -fs http://localhost:5678/healthz >/dev/null && break
+            sleep 2
+          done
+
+      - name: Salud y latencia de los servicios
+        id: health
+        continue-on-error: true
+        run: |
+          down=0
+          rows=""
+          check() {  # check <nombre> <url>
+            # Si no conecta, curl igual imprime "000 <segundos>"; solo se ignora su codigo de salida.
+            out=$(curl -s -o /dev/null -w '%{http_code} %{time_total}' --max-time 10 "$2") || true
+            code=${out% *}; secs=${out#* }
+            ms=$(awk "BEGIN { printf \"%d\", $secs * 1000 }")
+            if [ "${code:0:1}" = "2" ]; then mark="✅"; else mark="❌"; down=$((down + 1)); fi
+            rows="$rows$mark $1 · HTTP $code · ${ms} ms"$'\n'
+            echo "| $1 | $mark $code | ${ms} ms |" >> "$GITHUB_STEP_SUMMARY"
+          }
+          {
+            echo "### 🩺 Salud de los servicios"
+            echo "| Servicio | Estado | Latencia |"
+            echo "|---|---|---|"
+          } >> "$GITHUB_STEP_SUMMARY"
+          check "Backend /health" http://localhost:8000/health
+          check "API pacientes" http://localhost:8000/api/v1/patients
+          check "API citas" http://localhost:8000/api/v1/appointments
+          check "Interfaz web" http://localhost:8085/
+          check "n8n" http://localhost:5678/healthz
+          {
+            echo "down=$down"
+            echo "rows<<FIN"
+            printf '%s' "$rows"
+            echo "FIN"
+          } >> "$GITHUB_OUTPUT"
+          [ "$down" -eq 0 ]
+
+      - name: Orquestacion de avisos con n8n
+        id: n8n
+        continue-on-error: true
+        run: bash ops/n8n/verify-n8n.sh
+
+      - name: Secretos en el historial (gitleaks)
+        id: secrets
+        continue-on-error: true
+        run: |
+          docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.28.0 \
+            git /repo --redact --no-banner \
+            --report-format json --report-path /repo/gitleaks-report.json
+          echo "leaks=$(jq length gitleaks-report.json)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Dependencias con vulnerabilidades conocidas
+        id: deps
+        continue-on-error: true
+        run: |
+          pip install --quiet pip-audit
+          pip-audit --format json --output pip-audit.json backend || true
+          py=$(jq '[.dependencies[]?.vulns[]?] | length' pip-audit.json 2>/dev/null || echo "?")
+
+          (cd frontend && npm ci --ignore-scripts --no-audit --silent \
+            && npm audit --omit=dev --json > ../npm-audit.json) || true
+          js=$(jq '.metadata.vulnerabilities.total' npm-audit.json 2>/dev/null || echo "?")
+
+          { echo "python=$py"; echo "node=$js"; } >> "$GITHUB_OUTPUT"
+          {
+            echo "### 📦 Dependencias"
+            echo "Vulnerabilidades conocidas · Python (pip-audit): **$py** · Node (npm audit, produccion): **$js**"
+          } >> "$GITHUB_STEP_SUMMARY"
+          [ "$py" = "0" ] && [ "$js" = "0" ]
+
+      - name: OWASP ZAP
+        continue-on-error: true
+        run: bash ops/zap/run-zap.sh
+
+      - name: Resumir hallazgos de ZAP
+        id: zap
+        continue-on-error: true
+        run: bash ops/zap/summarize.sh
+
+      - name: Publicar reportes
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: monitoreo-${{ github.run_number }}
+          path: |
+            docs/security/zap-reports/
+            gitleaks-report.json
+            pip-audit.json
+            npm-audit.json
+          retention-days: 30
+          if-no-files-found: ignore
+
+      - name: Reporte por Telegram
+        if: always()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TRIGGER: ${{ github.event_name }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          HEALTH: ${{ steps.health.outcome }}
+          HEALTH_ROWS: ${{ steps.health.outputs.rows }}
+          N8N: ${{ steps.n8n.outcome }}
+          N8N_EVENTS: ${{ steps.n8n.outputs.n8n_events }}
+          SECRETS: ${{ steps.secrets.outcome }}
+          DEPS: ${{ steps.deps.outcome }}
+          DEPS_PY: ${{ steps.deps.outputs.python }}
+          DEPS_JS: ${{ steps.deps.outputs.node }}
+          ZAP_HIGH: ${{ steps.zap.outputs.zap_high }}
+          ZAP_MEDIUM: ${{ steps.zap.outputs.zap_medium }}
+          ZAP_LOW: ${{ steps.zap.outputs.zap_low }}
+        run: |
+          ok() { [ "$1" = "success" ] && echo "✅" || echo "⚠️"; }
+
+          if [ "$HEALTH" = "success" ] && [ "$N8N" = "success" ] && [ "$SECRETS" = "success" ]; then
+            verdict="🟢 Monitoreo: todo en orden"
+          else
+            verdict="🔴 Monitoreo: requiere atencion"
+          fi
+          [ "$TRIGGER" = "schedule" ] && origin="programado" || origin="manual"
+
+          message=$(printf '%s · App Clinica (%s)\n\n🩺 Servicios\n%s\n%s n8n · %s\n%s Secretos expuestos (gitleaks)\n%s Dependencias vulnerables · Python %s · Node %s\n🛡️ ZAP · alto %s · medio %s · bajo %s\n\n🔗 %s' \
+            "$verdict" "$origin" \
+            "$HEALTH_ROWS" \
+            "$(ok "$N8N")" "${N8N_EVENTS:-0} avisos orquestados en la prueba" \
+            "$(ok "$SECRETS")" \
+            "$(ok "$DEPS")" "${DEPS_PY:-?}" "${DEPS_JS:-?}" \
+            "${ZAP_HIGH:-?}" "${ZAP_MEDIUM:-?}" "${ZAP_LOW:-?}" \
+            "$RUN_URL")
+
+          { echo "## $verdict"; echo '```'; printf '%s\n' "$message"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          bash ops/telegram/notify.sh "$message"
+
+      - name: Apagar
+        if: always()
+        run: docker compose down -v
