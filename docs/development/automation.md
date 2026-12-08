@@ -122,9 +122,12 @@ deja en la bitacora cuantos se enviaron.
 2. **Reporte**: al terminar el CI llega el resumen (🟢/🔴) con cada
    verificacion, la cobertura, los eventos de n8n y los hallazgos de ZAP. El
    mismo resumen queda en la pagina de la corrida, con los artefactos
-   descargables.
+   descargables. Despues del resumen llegan **adjuntos** los dos reportes HTML
+   de OWASP ZAP (API scan y baseline), listos para abrir desde Telegram
+   (`ops/zap/send-reports.sh`, que usa `ops/telegram/send-file.sh`).
 3. **Monitoreo**: **Actions → Monitoreo → Run workflow** lo lanza en el
-   momento; llega el reporte con la salud y la latencia de cada servicio.
+   momento; llega el reporte con la salud y la latencia de cada servicio, y
+   tambien los reportes HTML de ZAP adjuntos.
 4. **Notificaciones**: apruebe o fusione el PR y llega el aviso
    correspondiente. Agende una cita en la app y llega el aviso via n8n.
 

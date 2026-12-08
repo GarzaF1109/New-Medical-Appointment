@@ -411,3 +411,19 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
           bash ops/telegram/notify.sh "$message"
+
+      - name: Descargar reportes de ZAP
+        if: needs.security-zap.result != 'skipped'
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: zap-reports
+          path: zap-reports
+
+      - name: Adjuntar reportes de ZAP en Telegram
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          REF: ${{ github.head_ref || github.ref_name }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: bash ops/zap/send-reports.sh zap-reports "📦 $REF · ${SHA:0:7}"

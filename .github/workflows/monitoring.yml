@@ -175,6 +175,13 @@ jobs:
           { echo "## $verdict"; echo '```'; printf '%s\n' "$message"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           bash ops/telegram/notify.sh "$message"
 
+      - name: Adjuntar reportes de ZAP en Telegram
+        if: always()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: bash ops/zap/send-reports.sh "" "🩺 Monitoreo diario · $(TZ=America/Mexico_City date '+%d/%m/%Y')"
+
       - name: Apagar
         if: always()
         run: docker compose down -v

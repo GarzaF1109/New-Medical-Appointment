@@ -67,8 +67,8 @@ tenga dos citas en el mismo horario y avisa a los pacientes de cada cambio.
 | Vulnerabilidades | **OWASP ZAP** (API scan + baseline), `pip-audit` y `npm audit` |
 | Uso de n8n | `ops/n8n/verify-n8n.sh` agenda, reagenda y cancela una cita y comprueba que n8n recibio los 3 eventos |
 | Monitoreo | `monitoring.yml`, diario a las 07:00: salud y latencia de cada servicio, n8n, secretos, dependencias y ZAP |
-| Reportes | Resumen en cada corrida de Actions + artefactos (cobertura, JUnit, Playwright, ZAP) |
-| Notificaciones por Telegram | PR lanzado, abierto, revisado, fusionado o cerrado; reporte de cada CI; reporte del monitoreo; avisos de citas y recordatorios via n8n |
+| Reportes | Resumen en cada corrida de Actions + artefactos (cobertura, JUnit, Playwright, ZAP); los reportes HTML de ZAP llegan **adjuntos** por Telegram |
+| Notificaciones por Telegram | PR lanzado, abierto, revisado, fusionado o cerrado; reporte de cada CI y del monitoreo con los reportes de ZAP adjuntos; avisos de citas y recordatorios via n8n |
 
 Detalle y decisiones en
 [`docs/development/automation.md`](docs/development/automation.md) y
@@ -353,8 +353,8 @@ New-Medical-Appointment/
 │   └── e2e/                  # Playwright: citas, pacientes y doctores
 ├── ops/
 │   ├── n8n/                  # Flujo de n8n, arranque y verificador
-│   ├── telegram/notify.sh    # Envio de avisos a Telegram
-│   ├── zap/                  # Escaneo OWASP ZAP y resumen
+│   ├── telegram/             # Envio de avisos y adjuntos a Telegram
+│   ├── zap/                  # Escaneo OWASP ZAP, resumen y envio de reportes
 │   └── ci/                   # Utilidades de la CI
 ├── .github/workflows/        # ci, auto-pr, pr-notify, monitoring
 ├── docs/                     # C4, ADRs, contrato de API, guias
