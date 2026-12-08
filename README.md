@@ -399,4 +399,6 @@ y Usuarios; autenticacion JWT y RBAC.
 
 Ver [`docs/`](docs/README.md): diagramas C4, nueve ADRs, contrato de API, guia de
 puesta en marcha, de automatizacion y de flujo de trabajo. Para una demostracion
-guiada, ver [`GUIA-DEMO.md`](GUIA-DEMO.md).
+guiada, ver [`GUIA-DEMO.md`](GUIA-DEMO.md). Para quien se suma al equipo -como
+subir cambios, que reportes llegan y como funciona n8n- ver
+[`GUIA-EQUIPO.md`](GUIA-EQUIPO.md).
