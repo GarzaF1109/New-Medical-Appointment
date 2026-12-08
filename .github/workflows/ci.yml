@@ -218,10 +218,6 @@ jobs:
           docker compose logs
           exit 1
 
-      - name: Verificar que los avisos se orquestan con n8n
-        id: n8n
-        run: bash ops/n8n/verify-n8n.sh
-
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -259,6 +255,13 @@ jobs:
           { echo "passed=$passed"; echo "failed=$failed"; echo "flaky=$flaky"; } >> "$GITHUB_OUTPUT"
           echo "### 🎭 Playwright E2E" >> "$GITHUB_STEP_SUMMARY"
           echo "Pasaron: **$passed** · fallaron: **$failed** · inestables: **$flaky**" >> "$GITHUB_STEP_SUMMARY"
+
+      # Corre aunque Playwright falle: son verificaciones independientes y una
+      # no debe ocultar el resultado de la otra.
+      - name: Verificar que los avisos se orquestan con n8n
+        id: n8n
+        if: ${{ !cancelled() }}
+        run: bash ops/n8n/verify-n8n.sh
 
       - name: Bitacoras de la pila
         if: failure()

@@ -48,11 +48,19 @@ post() {  # post <metodo> <ruta> [cuerpo]
 echo "==> Esperando backend y n8n"
 wait_for "$API/health" "El backend"
 wait_for "$N8N/healthz" "n8n"
-# El webhook se registra unos segundos despues de que /healthz responde.
-for _ in $(seq 1 30); do
-  grep -q "published workflows" <<< "$(docker compose logs --no-color n8n 2>/dev/null)" && break
+# El webhook se registra despues de que /healthz responde (en un runner de
+# GitHub, decenas de segundos despues). Mientras no este activo, n8n contesta
+# 404 y el aviso se pierde, asi que se sondea con un evento marcado como
+# prueba (el flujo lo procesa pero no lo envia por Telegram).
+webhook_ready=false
+for _ in $(seq 1 90); do
+  code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$N8N/webhook/medical-appointment-notifications" \
+    -H 'content-type: application/json' \
+    -d '{"recipient_phone":"0000000000","message":"sondeo","source":"verificador-n8n"}') || true
+  if [ "$code" = "200" ]; then webhook_ready=true; break; fi
   sleep 2
 done
+$webhook_ready || fail "el webhook de n8n no se activo (ultimo HTTP $code)"
 
 before=$(count_events)
 
