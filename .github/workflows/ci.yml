@@ -171,6 +171,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Descargar imagenes de terceros (con reintentos)
+        run: bash ops/ci/pull-images.sh
+
       - name: Construir imagenes
         run: docker compose build
 
@@ -203,6 +206,9 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+
+      - name: Descargar imagenes de terceros (con reintentos)
+        run: bash ops/ci/pull-images.sh
 
       - name: Levantar la pila (db, backend, frontend y n8n)
         run: docker compose up --build -d
@@ -294,6 +300,9 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+
+      - name: Descargar imagenes de terceros (con reintentos)
+        run: bash ops/ci/pull-images.sh
 
       - name: Levantar la pila
         run: docker compose up --build -d
