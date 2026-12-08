@@ -19,6 +19,7 @@ from app.presentation.api.errors import register_exception_handlers
 from app.presentation.api.security_headers import add_security_headers
 from app.presentation.api.v1.routers.appointments import router as appointments_router
 from app.presentation.api.v1.routers.people import doctors_router, patients_router
+from app.presentation.api.v1.routers.reminders import router as reminders_router
 
 logging.basicConfig(
     level=logging.INFO,
@@ -71,6 +72,7 @@ def create_app() -> FastAPI:
     app.include_router(appointments_router, prefix=API_V1_PREFIX)
     app.include_router(patients_router, prefix=API_V1_PREFIX)
     app.include_router(doctors_router, prefix=API_V1_PREFIX)
+    app.include_router(reminders_router, prefix=API_V1_PREFIX)
 
     if settings.otel_enabled:
         configure_telemetry(

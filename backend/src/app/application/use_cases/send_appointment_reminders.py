@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import date, timedelta
 
 from app.application.services import notification_messages
 from app.domain.entities.appointment import AppointmentStatus
@@ -24,12 +24,14 @@ class ReminderReport:
     """Resumen de una corrida de recordatorios.
 
     Attributes:
+        day: Dia cuyas citas se recordaron (manana respecto al reloj).
         total: Citas encontradas para el dia objetivo.
         sent: Recordatorios entregados.
         skipped: Pacientes sin telefono registrado.
         failed: Envios rechazados por el proveedor.
     """
 
+    day: date
     total: int
     sent: int
     skipped: int
@@ -92,4 +94,6 @@ class SendAppointmentRemindersUseCase:
                 failed += 1
                 logger.warning("Fallo el recordatorio de la cita %s.", appointment.id)
 
-        return ReminderReport(total=len(pending), sent=sent, skipped=skipped, failed=failed)
+        return ReminderReport(
+            day=tomorrow, total=len(pending), sent=sent, skipped=skipped, failed=failed
+        )

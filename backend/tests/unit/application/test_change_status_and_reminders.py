@@ -127,3 +127,9 @@ def test_provider_failures_are_counted(reminders_use_case, appointments, notifie
     report = reminders_use_case.execute()
 
     assert report.failed == 1
+
+
+def test_the_report_names_the_day_it_reminded(reminders_use_case):
+    report = reminders_use_case.execute()
+
+    assert report.day == (NOW + timedelta(days=1)).date()

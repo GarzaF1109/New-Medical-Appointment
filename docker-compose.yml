@@ -20,6 +20,10 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://medical:medical@db:5432/medical
       ENVIRONMENT: docker
+      # Las reglas de agenda ("no agendar en el pasado", "citas de manana") usan
+      # la hora local de la clinica. Sin TZ el contenedor corre en UTC y, de
+      # 18:00 a 24:00 en Mexico, creeria que ya es el dia siguiente.
+      TZ: ${TZ:-America/Mexico_City}
       CORS_ORIGINS: '["http://localhost:8080", "http://localhost:8085"]'
       OTEL_ENABLED: "false"
       # Sin credenciales de Twilio ni N8N la app usa el notificador de bitacora.
@@ -27,6 +31,8 @@ services:
       TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
       TWILIO_WHATSAPP_FROM: ${TWILIO_WHATSAPP_FROM:-}
       N8N_WEBHOOK_URL: ${N8N_WEBHOOK_URL:-http://n8n:5678/webhook/app-clinica-avisos}
+      # Secreto compartido con el disparador de recordatorios de n8n.
+      REMINDERS_TOKEN: ${REMINDERS_TOKEN:-}
     ports:
       - "8000:8000"
     depends_on:
@@ -63,6 +69,8 @@ services:
       # Sin estas variables el flujo corre igual y solo omite el canal Telegram.
       - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN:-}
       - TELEGRAM_CHAT_ID=${TELEGRAM_CHAT_ID:-}
+      # El nodo Schedule (08:00) llama a POST /api/v1/appointment-reminders con este token.
+      - REMINDERS_TOKEN=${REMINDERS_TOKEN:-}
     volumes:
       - n8n_data:/home/node/.n8n
       - ./ops/n8n:/workflows:ro

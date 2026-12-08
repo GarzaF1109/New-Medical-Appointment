@@ -31,6 +31,11 @@ class Settings(BaseSettings):
 
     n8n_webhook_url: str | None = None
 
+    # Secreto compartido con el disparador programado (n8n). Si se define, el
+    # endpoint de recordatorios exige la cabecera X-Reminders-Token; sin el,
+    # cualquiera que alcance la API podria mandar avisos a los pacientes.
+    reminders_token: str | None = None
+
     otel_enabled: bool = Field(default=False)
     otel_exporter_otlp_endpoint: str = Field(default="http://localhost:4317")
 

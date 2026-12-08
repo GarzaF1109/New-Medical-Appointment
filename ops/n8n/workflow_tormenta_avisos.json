@@ -195,6 +195,66 @@
         1120,
         600
       ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * *"
+            }
+          ]
+        }
+      },
+      "id": "schedule-reminders-node",
+      "name": "Cada Día 8:00 a.m.",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        220,
+        820
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://backend:8000/api/v1/appointment-reminders",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Reminders-Token",
+              "value": "={{ $env.REMINDERS_TOKEN || '' }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "send-reminders-node",
+      "name": "Enviar Recordatorios (API)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        820
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Cada recordatorio vuelve a entrar por el webhook como CITA_RECORDATORIO\n// y sale por los canales (incluido Telegram).\nconst r = $input.first().json;\nif (r.error) {\n  console.log(`[N8N RECORDATORIOS] Fallo al llamar a la API: ${JSON.stringify(r.error).slice(0, 200)}`);\n  return [{ json: { ok: false } }];\n}\nconsole.log(`[N8N RECORDATORIOS] ${r.date}: ${r.sent} enviados, ${r.skipped} sin telefono, ${r.failed} fallidos (de ${r.total})`);\nreturn [{ json: { ok: true, ...r } }];"
+      },
+      "id": "reminders-summary-node",
+      "name": "Resumen de Recordatorios",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        820
+      ]
     }
   ],
   "connections": {
@@ -287,8 +347,32 @@
           }
         ]
       ]
+    },
+    "Cada Día 8:00 a.m.": {
+      "main": [
+        [
+          {
+            "node": "Enviar Recordatorios (API)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enviar Recordatorios (API)": {
+      "main": [
+        [
+          {
+            "node": "Resumen de Recordatorios",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "active": true,
-  "settings": {}
+  "settings": {
+    "timezone": "America/Mexico_City"
+  }
 }

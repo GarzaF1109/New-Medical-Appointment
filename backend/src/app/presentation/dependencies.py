@@ -7,10 +7,11 @@ que es lo que permite sustituirlos por dobles en las pruebas.
 
 from __future__ import annotations
 
+import secrets
 from collections.abc import Iterator
 from typing import Annotated
 
-from fastapi import Depends
+from fastapi import Depends, Header
 from sqlalchemy.orm import Session
 
 from app.application.use_cases.change_appointment_status import (
@@ -30,6 +31,9 @@ from app.application.use_cases.manage_patients import (
 from app.application.use_cases.query_appointments import QueryAppointmentsUseCase
 from app.application.use_cases.reschedule_appointment import RescheduleAppointmentUseCase
 from app.application.use_cases.schedule_appointment import ScheduleAppointmentUseCase
+from app.application.use_cases.send_appointment_reminders import (
+    SendAppointmentRemindersUseCase,
+)
 from app.domain.ports.clock import Clock
 from app.domain.ports.notifications import NotificationSender
 from app.domain.ports.repositories import (
@@ -48,6 +52,7 @@ from app.infrastructure.persistence.sqlalchemy_repositories import (
     SqlAlchemyDoctorRepository,
     SqlAlchemyPatientRepository,
 )
+from app.presentation.api.errors import UnauthorizedHTTP
 
 
 def get_session() -> Iterator[Session]:
@@ -187,6 +192,44 @@ def get_delete_use_case(appointments: AppointmentRepositoryDep) -> DeleteAppoint
 
 
 DeleteUseCaseDep = Annotated[DeleteAppointmentUseCase, Depends(get_delete_use_case)]
+
+
+def get_reminders_use_case(
+    appointments: AppointmentRepositoryDep,
+    patients: PatientRepositoryDep,
+    doctors: DoctorRepositoryDep,
+    notifier: NotificationSenderDep,
+    clock: ClockDep,
+) -> SendAppointmentRemindersUseCase:
+    """Caso de uso de recordatorios, ya cableado."""
+    return SendAppointmentRemindersUseCase(
+        appointments=appointments,
+        patients=patients,
+        doctors=doctors,
+        notifier=notifier,
+        clock=clock,
+    )
+
+
+def require_reminders_token(
+    settings: SettingsDep,
+    x_reminders_token: Annotated[str | None, Header()] = None,
+) -> None:
+    """Exige el secreto compartido cuando el servidor lo tiene configurado.
+
+    Raises:
+        UnauthorizedHTTP: Si hay token configurado y la cabecera falta o no
+            coincide. La comparacion es de tiempo constante.
+    """
+    expected = settings.reminders_token
+    if not expected:
+        return
+    if x_reminders_token is None or not secrets.compare_digest(x_reminders_token, expected):
+        raise UnauthorizedHTTP("Token de recordatorios invalido o ausente.")
+
+
+RemindersUseCaseDep = Annotated[SendAppointmentRemindersUseCase, Depends(get_reminders_use_case)]
+RemindersTokenDep = Annotated[None, Depends(require_reminders_token)]
 
 
 def get_create_patient_use_case(
