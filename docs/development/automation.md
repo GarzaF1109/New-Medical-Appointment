@@ -93,6 +93,27 @@ OK: n8n recibio y proceso los avisos de la app
 El mismo script corre en el job E2E del CI y en el monitoreo diario; si n8n
 no procesa los avisos, el CI falla y el reporte de Telegram lo dice.
 
+## 4b. Recordatorios diarios programados en n8n
+
+El nodo **Cada Día 8:00 a.m.** (Schedule, zona `America/Mexico_City`) llama a
+`POST /api/v1/appointment-reminders`. El backend avisa a cada paciente con cita
+pendiente para manana; esos avisos regresan al webhook como
+`CITA_RECORDATORIO` y salen por Telegram. El nodo *Resumen de Recordatorios*
+deja en la bitacora cuantos se enviaron.
+
+- El endpoint se protege con `REMINDERS_TOKEN` (en el `.env` de la raiz): n8n
+  lo manda en la cabecera `X-Reminders-Token`. Sin el token, cualquiera que
+  alcance la API (o un escaneo de ZAP) podria disparar avisos a pacientes.
+- El backend usa `TZ=America/Mexico_City`: "manana" y "en el pasado" se
+  calculan con la hora de la clinica, no con UTC.
+- Probarlo sin esperar: agende una cita para manana y en el editor de n8n, en
+  el nodo *Cada Día 8:00 a.m.*, pulse el boton ▶ (**Execute workflow**) que
+  aparece junto a el; o a mano:
+
+  ```bash
+  curl -X POST http://localhost:8000/api/v1/appointment-reminders     -H "X-Reminders-Token: <su REMINDERS_TOKEN>"
+  ```
+
 ## 5. Demostrarlo en vivo
 
 1. **Lanzar PR**: `git switch -c feature/demo-automatizacion`, haga un commit

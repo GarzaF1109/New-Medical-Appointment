@@ -67,6 +67,7 @@ persona, su historial de citas ya cerradas se borra en cascada.
 | Metodo | Ruta | Descripcion |
 |---|---|---|
 | `GET` | `/health` | Sonda de salud (sin prefijo de version) |
+| `POST` | `/appointment-reminders` | Envia los recordatorios de las citas pendientes de manana y devuelve `{date, total, sent, skipped, failed}`. Si el servidor define `REMINDERS_TOKEN`, exige la cabecera `X-Reminders-Token` (si no, `401`). Lo dispara n8n cada dia a las 08:00 |
 
 ## Codigos de estado
 

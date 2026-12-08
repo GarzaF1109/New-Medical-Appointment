@@ -258,7 +258,17 @@ Agenda, reagenda y cancela una cita de prueba y confirma que n8n recibio y
 clasifico los tres eventos (`CITA_NUEVA`, `CITA_REAGENDADA`,
 `CITA_CANCELADA`). Con `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID` en el `.env`
 de la raiz, cada aviso de cita llega tambien a Telegram via n8n. Las
-ejecuciones se ven en <http://localhost:5678>.
+ejecuciones se ven en <http://localhost:5678> (o en el puerto de
+`N8N_HOST_PORT`).
+
+### Recordatorios programados (n8n)
+
+El flujo tiene un nodo **Schedule** que cada dia a las 08:00 (hora de Mexico)
+llama a `POST /api/v1/appointment-reminders`; cada recordatorio vuelve a
+entrar al flujo como `CITA_RECORDATORIO` y llega a Telegram. Para mostrarlo en
+vivo sin esperar a las 08:00: agende una cita para **manana**, abra el flujo en
+el editor de n8n, pase el mouse sobre el nodo *Cada Día 8:00 a.m.* y pulse el
+boton ▶ (**Execute workflow**) que aparece junto a el: corre toda la rama.
 
 Por que ZAP reporta pero no bloquea, y Playwright si: ver
 [ADR-007](docs/architecture/decisions/ADR-007-estrategia-de-pruebas-de-seguridad-y-e2e.md).
