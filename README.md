@@ -247,7 +247,7 @@ mypy src                                # tipos
 pytest --cov                            # 231 pruebas, 94% de cobertura
 ```
 
-Las pruebas de integracion usan SQLite en memoria; no necesitan Docker.
+Las pruebas de integracion usan una base SQLite temporal; no necesitan Docker.
 
 ### Frontend
 
