@@ -24,13 +24,17 @@ console.log("Flujo de avisos, version " + workflow.versionId);
 ' "$SRC" "$TMP"
 
 ID=TormentaAvisos01
-WEBHOOK_PATH=medical-appointment-notifications
+WEBHOOK_PATH=app-clinica-avisos
 
-# Copias del flujo importadas a mano antes de versionarlo (otro ID, misma URL
-# de webhook). n8n no admite dos flujos en la misma ruta: si alguna sigue
-# publicada, o dejo su registro en webhook_entity (pasa al migrar de 2.x a
-# 3.x), publicar el nuestro falla con "There is a conflict with one of the
-# webhooks". Se despublican (no se borran: siguen visibles en el editor).
+# El flujo versionado usa una ruta de webhook propia (app-clinica-avisos), asi
+# que las copias viejas importadas a mano con la ruta anterior
+# (medical-appointment-notifications) no se tocan y pueden seguir activas.
+#
+# Solo se atienden duplicados de ESTE flujo: alguien que importe el JSON desde
+# el editor crea otra copia (otro ID) con la misma ruta. n8n no admite dos
+# flujos en una ruta: si la copia sigue publicada, o dejo su registro en
+# webhook_entity, publicar el nuestro falla con "There is a conflict with one
+# of the webhooks". Se despublica (no se borra: sigue visible en el editor).
 if n8n export:workflow --all --output=/tmp/existentes.json >/dev/null 2>&1; then
   node -e '
   const all = require("/tmp/existentes.json");

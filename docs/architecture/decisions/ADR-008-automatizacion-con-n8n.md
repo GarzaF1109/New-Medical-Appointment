@@ -13,7 +13,7 @@ En las versiones anteriores, los avisos salían acoplados directamente al códig
 
 ## Decisión
 1. **Adición de n8n al stack de Docker Compose**: Se incorpora un servicio `n8n` corriendo en el puerto `5678` conectado a la red interna de Docker.
-2. **Adaptador `N8nWebhookSender`**: Implementa el puerto de dominio `NotificationSender`. Cuando ocurre un evento de agendado, confirmación, reagendado o cancelación, el backend despacha un payload JSON asíncrono/desacoplado al webhook de n8n (`http://n8n:5678/webhook/medical-appointment-notifications`).
+2. **Adaptador `N8nWebhookSender`**: Implementa el puerto de dominio `NotificationSender`. Cuando ocurre un evento de agendado, confirmación, reagendado o cancelación, el backend despacha un payload JSON asíncrono/desacoplado al webhook de n8n (`http://n8n:5678/webhook/app-clinica-avisos`; ruta propia del flujo versionado, para no chocar con copias importadas a mano antes, ver ADR-009).
 3. **Resiliencia (ADR-004)**: Siguiendo la regla de no-bloqueo, cualquier timeout o caída de n8n nunca revierte la transacción de la base de datos de la cita médica; simplemente se registra la anomalía en bitácora.
 4. **Orquestación visual en n8n**: En n8n se recibe el webhook, se clasifica el tipo de evento (`CITA_NUEVA`, `CITA_CONFIRMADA`, `CITA_CANCELADA`) y se encamina el aviso correspondiente.
 

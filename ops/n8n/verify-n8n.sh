@@ -54,7 +54,7 @@ wait_for "$N8N/healthz" "n8n"
 # prueba (el flujo lo procesa pero no lo envia por Telegram).
 webhook_ready=false
 for _ in $(seq 1 90); do
-  code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$N8N/webhook/medical-appointment-notifications" \
+  code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$N8N/webhook/app-clinica-avisos" \
     -H 'content-type: application/json' \
     -d '{"recipient_phone":"0000000000","message":"sondeo","source":"verificador-n8n"}') || true
   if [ "$code" = "200" ]; then webhook_ready=true; break; fi
