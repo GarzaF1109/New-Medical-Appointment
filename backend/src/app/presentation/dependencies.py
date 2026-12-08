@@ -68,7 +68,12 @@ def get_session() -> Iterator[Session]:
         session.close()
 
 
-SessionDep = Annotated[Session, Depends(get_session)]
+# scope="function": el commit ocurre ANTES de enviar la respuesta. Con el
+# alcance por defecto de FastAPI ("request") ocurria despues, y el cliente que
+# recibia "Doctor #4 registrado" podia volver a pedir la lista y leerla sin el
+# doctor nuevo (lectura previa al commit). Ademas, un error al confirmar ahora
+# llega al cliente como error en lugar de perderse tras un 201.
+SessionDep = Annotated[Session, Depends(get_session, scope="function")]
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 
 
